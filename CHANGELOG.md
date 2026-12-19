@@ -2,6 +2,11 @@
 
 本文件是**中文**变更记录，Release 说明以这里的条目为准。版本号与 tag 一致（`vX.Y.Z`）。
 
+## v1.4.0
+
+- 保留强制模式/标签守护；`WebDriver:NewSession` 使用 `pageLoadStrategy: none`，不再等待首跳 `0.0.5.0` 页面加载完成，启动阶段的 Marionette 握手明显缩短。
+- profile 增加 `dom.webdriver.enabled=true`、`network.http.connection-timeout=5`、`network.http.response.timeout=10`，缩短首个失败连接的等待。
+
 ## v1.3.8
 
 - 版本通知停留时间由 500 ms 改为 1.2 s。

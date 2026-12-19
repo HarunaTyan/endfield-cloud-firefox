@@ -231,7 +231,7 @@ class MarionetteClient:
 
     # ---- 业务封装 ----------------------------------------------------
     def new_session(self, context="chrome"):
-        self.command("WebDriver:NewSession", {"capabilities": {}})
+        self.command("WebDriver:NewSession", {"capabilities": {"pageLoadStrategy": "none"}})
         # 切到 chrome 上下文，才能拿到 gBrowser 等浏览器内部对象。
         # 命令名随版本变过：Firefox 138 之后是 Marionette:SetContext（并且要求启动参数
         # -remote-allow-system-access），更早的版本才叫 WebDriver:SetContext。两个都试。

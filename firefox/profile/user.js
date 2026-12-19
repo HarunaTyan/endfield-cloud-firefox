@@ -97,3 +97,7 @@ user_pref("identity.fxaccounts.enabled", false);
 user_pref("network.cookie.cookieBehavior", 0);
 // 不开 ETP 严格模式（默认平衡即可；严格模式会打断部分串流 CDN）
 user_pref("privacy.trackingprotection.enabled", false);
+user_pref("dom.webdriver.enabled", true);
+user_pref("network.http.connection-timeout", 5);
+user_pref("network.http.connection-retry-timeout", 100);
+user_pref("network.http.response.timeout", 10);
