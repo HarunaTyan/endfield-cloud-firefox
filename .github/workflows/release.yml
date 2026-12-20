@@ -28,6 +28,9 @@ jobs:
           node tests/pointer-content.mjs
           python3 tests/status-log.py
 
+      - name: Launcher argument checks
+        run: sh tests/launch-args.sh
+
       - name: Build AppImage
         run: sh scripts/build-firefox-appimage.sh
 

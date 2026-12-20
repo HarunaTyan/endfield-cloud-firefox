@@ -48,13 +48,13 @@ ENDFIELD_FIREFOX_BACKEND=x11 sh scripts/launch-firefox.sh
 
 ```sh
 ./EndfieldCloud.AppImage --version
-# Endfield Cloud for Steam Deck with Firefox v1.3.8
+# Endfield Cloud for Steam Deck with Firefox v1.5.0
 ```
 
 启动时另外做两件事：
 
-- 标准输出与 `launch-firefox.log` 各写一行 `version=1.3.8`（`unknown` 表示没走构建）；
-- 发一条桌面通知 `Endfield Cloud for Steam Deck with Firefox / v1.3.8`：
+- 标准输出与 `launch-firefox.log` 各写一行 `version=1.5.0`（`unknown` 表示没走构建）；
+- 发一条桌面通知 `Endfield Cloud for Steam Deck with Firefox / v1.5.0`：
   `-u low`、`-t 1200`、带 `suppress-sound` 提示位，**后台发起**，DBus 出问题也不会拖住启动。
 
 桌面模式可见；**游戏模式（gamescope）下通常看不到**——那是 Steam 覆盖层的地盘，
@@ -110,6 +110,10 @@ python3 scripts/steam-shortcut.py \
 - 登录使用官方二维码/手机号，本项目不做绕过。
 - Firefox 版本升级后个别 prefs 可能改名；启动前用 `about:support` 或 `prefs.js` 核对。
 - 标签页守护走 Firefox 内置的 Marionette 协议；Firefox 大版本改动协议时要同步更新 `scripts/tab-guard.py`。
+- 守护切 chrome 上下文靠环境变量 `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` 授予（Flatpak 由启动器用
+  `--env=` 传入，native 由启动器 export）。Firefox 159 起移除了旧的 `-remote-allow-system-access`
+  旗标，别再把它加回 `FF_ARGS`：159+ 会把它当未知旗标并吞掉后面的 `-width`，使窗口宽度 `1280`
+  被当成网址打开 `https://0.0.5.0/`，桌面窗口模式卡在「页面加载出错」、进不了云游戏主页。
 - **云端起哪种客户端由「开始游戏」那一下的输入类型决定**：页面在按钮的 `pointerdown` 记 `pointerType`，
   `mouse` → 端游客户端（有手柄/键鼠两套），`touch` → 移动端客户端（只有触控，且不会再切回键鼠）。
   判定只发生一次，之后的加载界面不参与；浏览器侧改不了，只能改变"点击时用的是鼠标还是触屏"。
@@ -124,6 +128,7 @@ sh -n scripts/build-firefox-appimage.sh
 sh -n firefox/appimage/AppRun
 python3 -m py_compile scripts/tab-guard.py
 node tests/tab-guard-logic.mjs          # 守护的浏览器侧逻辑（不需要 Firefox）
+sh tests/launch-args.sh                 # 启动器参数与环境变量回归（桩命令，不需要 Firefox）
 DRY_RUN=1 sh scripts/launch-firefox.sh
 sh scripts/build-firefox-appimage.sh
 ./dist/EndfieldCloud.AppImage --version   # 打印版本，确认 version 文件进了包

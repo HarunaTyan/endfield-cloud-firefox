@@ -2,10 +2,26 @@
 
 本文件是**中文**变更记录，Release 说明以这里的条目为准。版本号与 tag 一致（`vX.Y.Z`）。
 
-## v1.4.0
+## v1.5.0
 
-- 保留强制模式/标签守护；`WebDriver:NewSession` 使用 `pageLoadStrategy: none`，不再等待首跳 `0.0.5.0` 页面加载完成，启动阶段的 Marionette 握手明显缩短。
-- profile 增加 `dom.webdriver.enabled=true`、`network.http.connection-timeout=5`、`network.http.response.timeout=10`，缩短首个失败连接的等待。
+- 修复 Firefox 159+ 桌面窗口模式启动卡在 `https://0.0.5.0/`「页面加载出错」：159 起移除了
+  `-remote-allow-system-access` 命令行旗标，旧启动器继续传它会被当作未知旗标，并吞掉紧随其后的
+  `-width`，窗口宽度 `1280` 被当成网址（`1280` = `0x500` → `0.0.5.0`）打开，云游戏主页不再加载。
+- 启动器不再传该旗标；标签页守护所需的 system access 统一改用环境变量
+  `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`：Flatpak 继续用 `--env=` 传入，native 分支由启动器 export。
+- 撤回 v1.4.0 在 profile 中加入的 `dom.webdriver.enabled=true` 与三个 `network.http.*` 超时
+  （属误诊产物，后者还有误杀慢响应的风险）。
+- 保留 v1.4.0 的 `pageLoadStrategy: none`：守护新建 Marionette 会话时不再等待首个文档加载完，
+  慢页/错误页时能更早接管并重建标签页。
+- 新增 `tests/launch-args.sh`：用桩命令回归启动器生成的参数与环境变量（守护开启/关闭、Flatpak/native、窗口/全屏）。
+
+## v1.4.0（在 Firefox 159+ 上不能修复启动问题，请升级到 v1.5.0）
+
+- 初衷是缩短启动握手，但把窗口模式出现的 `0.0.5.0` 误当成「首跳页面」；只改了守护握手与 profile，
+  未触及真正根因（启动器里的旧旗标）。
+- 实际有效改动：`WebDriver:NewSession` 使用 `pageLoadStrategy: none`。
+- 实际无效、已在 v1.5.0 撤回：`dom.webdriver.enabled=true`、`network.http.connection-timeout=5`、
+  `network.http.connection-retry-timeout=100`、`network.http.response.timeout=10`。
 
 ## v1.3.8
 

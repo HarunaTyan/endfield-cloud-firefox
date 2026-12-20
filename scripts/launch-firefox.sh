@@ -247,9 +247,11 @@ fi
 # ---------- 组装命令 ----------
 # 注意顺序：--marionette 必须在 --profile 之前，否则会被 --profile 当成参数值吃掉。
 FF_ARGS="--no-remote --new-instance"
-# -remote-allow-system-access：Firefox 138 起，Marionette 切 chrome 上下文必须带这个，
-# 否则 Marionette:SetContext 一律报 “System access is required”。端口只监听回环。
-[ "$GUARD_ACTIVE" = "1" ] && FF_ARGS="$FF_ARGS --marionette -remote-allow-system-access"
+# 守护切 chrome 上下文需要 system access，靠环境变量 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 授予。
+# Firefox 159 起旧的 -remote-allow-system-access 旗标已被移除：再传会被当成未知旗标并吞掉
+# 紧随其后的 -width，使 1280 被当作网址打开 https://0.0.5.0/，窗口模式卡在错误页。
+# Flatpak 分支用 --env= 传入，native 分支由下面的 case 直接 export。端口只监听回环。
+[ "$GUARD_ACTIVE" = "1" ] && FF_ARGS="$FF_ARGS --marionette"
 FF_ARGS="$FF_ARGS --profile"
 case "$FIREFOX_KIND" in
   flatpak)
@@ -268,6 +270,7 @@ case "$FIREFOX_KIND" in
     ;;
   native)
     CMD_PREFIX=""; ENV_ARGS=""
+    [ "$GUARD_ACTIVE" = "1" ] && export MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1
     if [ "$BACKEND" = "x11" ]; then export MOZ_ENABLE_WAYLAND=0; export DISPLAY="${DISPLAY:-:0}"; else export MOZ_ENABLE_WAYLAND=1; fi
     ;;
 esac

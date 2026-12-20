@@ -52,10 +52,20 @@ python3 scripts/tab-guard.py --port 2928 --once
 ```sh
 sh -n scripts/launch-firefox.sh
 sh -n firefox/appimage/AppRun
+sh tests/launch-args.sh
 DRY_RUN=1 sh scripts/launch-firefox.sh
 ```
 
-`DRY_RUN=1` 只打印最终命令、不启动、也不拉起守护。
+`tests/launch-args.sh` 用桩命令（`flatpak` / `firefox` / `python3`，受控 PATH）实际跑
+`scripts/launch-firefox.sh`，断言最终命令行与环境变量：
+
+- 不再传 Firefox 159 已移除的 `-remote-allow-system-access`（否则会吞掉 `-width`，把 `1280` 当网址）；
+- 窗口模式 `-width 1280 -height 800` 成对出现；`--fullscreen` 走 `--kiosk` 且不带宽度；
+- Flatpak 用 `--env=MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` 授予 system access，native 由启动器 export；
+- `ENDFIELD_TAB_GUARD=0` 时不带 `--marionette`，也不 export 该环境变量。
+
+`DRY_RUN=1` 只打印最终命令、不启动、也不拉起守护（此时 `GUARD_ACTIVE=0`，看不到守护相关的
+`--marionette` 与环境变量），所以守护参数由 `tests/launch-args.sh` 覆盖。
 
 ## 5. 守护的成本
 

@@ -233,8 +233,8 @@ class MarionetteClient:
     def new_session(self, context="chrome"):
         self.command("WebDriver:NewSession", {"capabilities": {"pageLoadStrategy": "none"}})
         # 切到 chrome 上下文，才能拿到 gBrowser 等浏览器内部对象。
-        # 命令名随版本变过：Firefox 138 之后是 Marionette:SetContext（并且要求启动参数
-        # -remote-allow-system-access），更早的版本才叫 WebDriver:SetContext。两个都试。
+        # 命令名随版本变过：Firefox 138 之后是 Marionette:SetContext（并要求 system access），
+        # 更早的版本才叫 WebDriver:SetContext。两个都试。
         last = None
         for name in ("Marionette:SetContext", "WebDriver:SetContext"):
             try:
@@ -243,11 +243,11 @@ class MarionetteClient:
             except MarionetteError as exc:
                 last = exc
         if context == "chrome":
-            # 走到这里说明 system-access 没生效：不同版本叫 -remote-allow-system-access /
-            # --remote-enable-system-access，新版改看 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS。
+            # 走到这里说明 system access 没生效：Firefox 159 起已移除旧的命令行旗标，
+            # 必须设环境变量 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1（launch-firefox.sh 会自动设置）。
             raise MarionetteError(
-                "无法切到 chrome 上下文（%s）。Firefox 需要以 system-access 启动："
-                "-remote-allow-system-access 或环境变量 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1"
+                "无法切到 chrome 上下文（%s）。Firefox 需要以 system access 启动："
+                "设置环境变量 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 后重启"
                 % last
             )
 
