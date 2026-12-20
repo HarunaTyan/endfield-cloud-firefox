@@ -44,7 +44,7 @@ log() { [ "${ENDFIELD_LOG:-}" = "1" ] || [ -n "${IN_GAMESCOPE:-}" ] || return 0;
 die() { code=$1; shift; echo "[launch-firefox] $*" >&2; log "FATAL($code): $*"; exit "$code"; }
 
 # ---------- 参数解析 ----------
-URL="$DEFAULT_URL"; URL_EXPLICIT=0; WIDTH=1280; HEIGHT=800; WINDOW_MODE="auto"
+URL="$DEFAULT_URL"; WIDTH=1280; HEIGHT=800; WINDOW_MODE="auto"
 for arg in "$@"; do
   case "$arg" in
     --fullscreen)      WINDOW_MODE="fullscreen" ;;
@@ -245,57 +245,55 @@ if [ "$GUARD_ACTIVE" = "1" ]; then
 fi
 
 # ---------- 组装命令 ----------
-# 注意顺序：--marionette 必须在 --profile 之前，否则会被 --profile 当成参数值吃掉。
-FF_ARGS="--no-remote --new-instance"
-# 守护切 chrome 上下文需要 system access，靠环境变量 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 授予。
-# Firefox 159 起旧的 -remote-allow-system-access 旗标已被移除：再传会被当成未知旗标并吞掉
-# 紧随其后的 -width，使 1280 被当作网址打开 https://0.0.5.0/，窗口模式卡在错误页。
-# Flatpak 分支用 --env= 传入，native 分支由下面的 case 直接 export。端口只监听回环。
-[ "$GUARD_ACTIVE" = "1" ] && FF_ARGS="$FF_ARGS --marionette"
-FF_ARGS="$FF_ARGS --profile"
+# 参数逐个放进位置参数（$@），路径和环境变量值含空格也不会被分词。
 case "$FIREFOX_KIND" in
   flatpak)
-    CMD_PREFIX="flatpak run"
+    set -- flatpak run
     if [ "$BACKEND" = "x11" ]; then
       # Flatpak 默认只转发 Wayland socket，不把 DISPLAY 传给沙箱；必须显式 --env。
       # --socket=x11 是让 Flatpak 真正挂载 X11 并注入 DISPLAY 的关键，
       # 只写 --env=DISPLAY 会被 Flatpak 的 Wayland 默认路径吃掉。
-      ENV_ARGS="--socket=x11 --env=MOZ_ENABLE_WAYLAND=0 --env=DISPLAY=${DISPLAY:-:0}"
-      [ "$GUARD_ACTIVE" = "1" ] && ENV_ARGS="$ENV_ARGS --env=MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1"
-      [ -n "${XAUTHORITY:-}" ] && ENV_ARGS="$ENV_ARGS --env=XAUTHORITY=$XAUTHORITY"
+      set -- "$@" --socket=x11 --env=MOZ_ENABLE_WAYLAND=0 "--env=DISPLAY=${DISPLAY:-:0}"
+      [ "$GUARD_ACTIVE" = "1" ] && set -- "$@" --env=MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1
+      [ -n "${XAUTHORITY:-}" ] && set -- "$@" "--env=XAUTHORITY=$XAUTHORITY"
     else
-      ENV_ARGS="--env=MOZ_ENABLE_WAYLAND=1"
-      [ "$GUARD_ACTIVE" = "1" ] && ENV_ARGS="$ENV_ARGS --env=MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1"
+      set -- "$@" --env=MOZ_ENABLE_WAYLAND=1
+      [ "$GUARD_ACTIVE" = "1" ] && set -- "$@" --env=MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1
     fi
+    set -- "$@" "$FLATPAK_ID"
     ;;
   native)
-    CMD_PREFIX=""; ENV_ARGS=""
+    # 守护切 chrome 上下文需要 system access，靠环境变量 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 授予。
+    # Firefox 159 起移除了旧的 -remote-allow-system-access 旗标；不要再把它加回来。
     [ "$GUARD_ACTIVE" = "1" ] && export MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1
     if [ "$BACKEND" = "x11" ]; then export MOZ_ENABLE_WAYLAND=0; export DISPLAY="${DISPLAY:-:0}"; else export MOZ_ENABLE_WAYLAND=1; fi
+    set -- "$FIREFOX_BIN"
     ;;
 esac
 
+# 注意顺序：--marionette 必须在 --profile 之前，否则会被 --profile 当成参数值吃掉。
+set -- "$@" --no-remote --new-instance
+[ "$GUARD_ACTIVE" = "1" ] && set -- "$@" --marionette
+set -- "$@" --profile "$RUNTIME_PROFILE"
 if [ "$WINDOW_MODE" = "fullscreen" ]; then
-  MODE_ARGS="--kiosk"
+  set -- "$@" --kiosk
 else
   # Firefox 传统 CLI 用单横线的 -width/-height
-  MODE_ARGS="-width $WIDTH -height $HEIGHT"
-fi
-
-RUN_URL="$URL"
-[ -n "$RUN_URL" ] && [ "${RUN_URL#http}" = "$RUN_URL" ] && [ "${RUN_URL#--}" = "$RUN_URL" ] && RUN_URL="https://$RUN_URL"
-# 主页(homepage)已经是云游戏页，只有用户显式 --url 时才在命令行再传一次，
-# 否则 Firefox 会「开主页 + 再开一个参数里的 URL」→ 两个一模一样 /cloud 标签。
-if [ "$URL_EXPLICIT" != "1" ]; then
-  RUN_URL=""
+  set -- "$@" -width "$WIDTH" -height "$HEIGHT"
 fi
 
 # ---------- 打印 & 执行 ----------
-if [ "$FIREFOX_KIND" = "flatpak" ]; then
-  FINAL_CMD="$CMD_PREFIX $ENV_ARGS $FLATPAK_ID $FF_ARGS \"$RUNTIME_PROFILE\" $MODE_ARGS${RUN_URL:+ \"$RUN_URL\"}"
-else
-  FINAL_CMD="${FIREFOX_BIN} $FF_ARGS \"$RUNTIME_PROFILE\" $MODE_ARGS${RUN_URL:+ \"$RUN_URL\"}"
-fi
+shell_quote() {
+  case "$1" in
+    ''|*[!A-Za-z0-9_./:=@%+-]*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+FINAL_CMD=""
+for _arg in "$@"; do
+  _quoted="$(shell_quote "$_arg")"
+  if [ -z "$FINAL_CMD" ]; then FINAL_CMD="$_quoted"; else FINAL_CMD="$FINAL_CMD $_quoted"; fi
+done
 echo "[launch-firefox] backend=$BACKEND mode=$WINDOW_MODE kind=$FIREFOX_KIND guard=$GUARD_ACTIVE"
 echo "[launch-firefox] version=${VERSION:-unknown}"
 echo "[launch-firefox] profile=$RUNTIME_PROFILE"
@@ -313,10 +311,4 @@ if [ -n "$VERSION" ] && [ "${ENDFIELD_VERSION_NOTIFY:-1}" != "0" ] && command -v
 fi
 
 # exec: 让 Firefox 成为 Steam 快捷方式的直接子进程(退出码直接回传给 Steam)
-if [ "$FIREFOX_KIND" = "flatpak" ]; then
-  # shellcheck disable=SC2086
-  exec flatpak run $ENV_ARGS "$FLATPAK_ID" $FF_ARGS "$RUNTIME_PROFILE" $MODE_ARGS ${RUN_URL:+"$RUN_URL"}
-else
-  # shellcheck disable=SC2086
-  exec "$FIREFOX_BIN" $FF_ARGS "$RUNTIME_PROFILE" $MODE_ARGS ${RUN_URL:+"$RUN_URL"}
-fi
+exec "$@"

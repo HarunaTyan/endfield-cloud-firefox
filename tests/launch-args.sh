@@ -101,6 +101,22 @@ has_not_line "-width" "$FPF.args" "全屏不带宽度"
 no_match "remote-allow-system-access" "$FPF.args" "全屏也不得传旧旗标"
 has_line "--env=MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1" "$FPF.args" "全屏守护仍靠环境变量"
 
+SP="$TMP/flatpak-xauth-space"
+: > "$SP.args"
+: > "$SP.env"
+if ! env -i PATH="$BIN" HOME="$TMP/home" XDG_RUNTIME_DIR="$TMP/run" \
+    STUB_ARGS_FILE="$SP.args" STUB_ENV_FILE="$SP.env" \
+    ENDFIELD_FIREFOX_PROFILE_DIR="$TMP/profile" \
+    ENDFIELD_MARIONETTE_PORT=39393 ENDFIELD_VERSION_NOTIFY=0 \
+    ENDFIELD_FIREFOX_BACKEND=x11 DISPLAY=":1" XAUTHORITY="$TMP/xauth with space" \
+    "$SH_BIN" "$LAUNCH" --focus > "$SP.out" 2> "$SP.err"; then
+  cat "$SP.err" >&2
+  fail "Flatpak X11 + XAUTHORITY 含空格场景启动器失败"
+fi
+has_line "--socket=x11" "$SP.args" "X11 后端挂载 socket"
+has_line "--env=DISPLAY=:1" "$SP.args" "X11 传递 DISPLAY"
+has_line "--env=XAUTHORITY=$TMP/xauth with space" "$SP.args" "含空格的 XAUTHORITY 必须保持单个参数"
+
 # ---------- native（加入 firefox 桩后 command -v firefox 命中它）----------
 cat > "$BIN/firefox" <<'EOF'
 #!/bin/sh
@@ -127,4 +143,4 @@ has_not_line "--marionette" "$NVD.args" "关闭守护不带 --marionette"
 no_match "remote-allow-system-access" "$NVD.args" "关闭守护也不带旧旗标"
 [ -z "$(tr -d '[:space:]' < "$NVD.env")" ] || fail "关闭守护时不应 export MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"
 
-echo "[launch-args] PASS: Flatpak/native × 窗口/全屏/关闭守护，共 4 组"
+echo "[launch-args] PASS: Flatpak/native × 窗口/全屏/关闭守护/X11 含空格路径，共 5 组"

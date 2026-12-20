@@ -14,7 +14,7 @@
 | `firefox/appimage/AppRun` | AppImage 入口；把内置 profile 同步到 Flatpak 可写目录后调用启动器 |
 | `scripts/launch-firefox.sh` | 终端启动器；Steam UI 不能直接选 `.sh` |
 | `scripts/tab-guard.py` | 标签页守护：锁定云游戏标签页、清场、自愈（由启动器自动拉起） |
-| `scripts/build-firefox-appimage.sh` | 重新生成 `dist/endfield-cloud-firefox-<version>.AppImage` |
+| `scripts/build-firefox-appimage.sh` | 重新生成 `dist/EndfieldCloud.AppImage`（压缩包 `dist/EndfieldCloud-<版本>.AppImage.tar.gz`） |
 | `scripts/install-firefox-shell.sh` | 只读环境体检（flatpak/版本/权限/profile/python3/端口） |
 | `scripts/steam-shortcut.py` | 可选：写入/列出/删除 Steam 非 Steam 快捷方式（带备份与 dry-run） |
 
@@ -73,7 +73,7 @@ ENDFIELD_FIREFOX_BACKEND=x11 sh scripts/launch-firefox.sh
 
 1. 在桌面模式运行 `sh scripts/install-firefox-shell.sh`，确认 Flatpak Firefox 与 `devices=all` 正常。
 2. 构建 AppImage：`sh scripts/build-firefox-appimage.sh`。
-3. Steam → 库 → 添加非 Steam 游戏 → 浏览，选择 `dist/endfield-cloud-firefox-<version>.AppImage`
+3. Steam → 库 → 添加非 Steam 游戏 → 浏览，选择 `dist/EndfieldCloud.AppImage`
    （**不要选 `.sh`**），名称例如 `云·终末地`。
 4. 启动选项留空。AppRun 会按环境选择 X11/Wayland 与窗口/全屏。
 5. 该快捷方式 → 控制器，布局选 **Gamepad with Joystick Trackpad**；切游戏模式启动。
@@ -83,7 +83,7 @@ ENDFIELD_FIREFOX_BACKEND=x11 sh scripts/launch-firefox.sh
 ```sh
 python3 scripts/steam-shortcut.py \
   --name "云·终末地" \
-  --exe "$PWD/dist/endfield-cloud-firefox-<version>.AppImage" \
+  --exe "$PWD/dist/EndfieldCloud.AppImage" \
   --start-dir "$PWD/dist"
 ```
 

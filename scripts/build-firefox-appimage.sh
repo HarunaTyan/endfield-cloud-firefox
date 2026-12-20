@@ -31,7 +31,7 @@ if [ ! -x "$TOOL" ]; then
   fi
   mv "$TOOL.tmp" "$TOOL"
   chmod 755 "$TOOL"
-elif [ "$(sha256sum "$TOOL" | cut -d' ' -f1)" != "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0" ]; then
+elif [ "$(sha256sum "$TOOL" | cut -d' ' -f1)" != "$AIT_SHA256" ]; then
   echo "[build-firefox-appimage] 缓存里的 appimagetool 校验失败，重新下载" >&2
   rm -f "$TOOL"
   exec "$0" "$@"

@@ -9,9 +9,9 @@
 # 用法：
 #   steam-shortcut.py --list
 #   steam-shortcut.py --name "云·终末地" \
-#       --exe "/path/to/endfield-cloud-firefox-<版本>.AppImage" --dry-run
+#       --exe "/path/to/EndfieldCloud.AppImage" --dry-run
 #   steam-shortcut.py --name "云·终末地" \
-#       --exe "/path/to/endfield-cloud-firefox-<版本>.AppImage"
+#       --exe "/path/to/EndfieldCloud.AppImage"
 #   steam-shortcut.py --remove "云·终末地"
 #
 # 安全约束：
@@ -173,9 +173,10 @@ def steam_running():
 
 
 def quote_exe(path):
-    path = os.path.abspath(os.path.expanduser(path))
-    if path.startswith('"') and path.endswith('"'):
+    path = os.path.expanduser(path)
+    if len(path) >= 2 and path.startswith('"') and path.endswith('"'):
         return path
+    path = os.path.abspath(path)
     if " " in path:
         return '"%s"' % path
     return path
@@ -183,15 +184,16 @@ def quote_exe(path):
 
 def make_appid(exe, name, used):
     base = zlib.crc32((exe + name).encode("utf-8")) & 0x7FFFFFFF
-    candidate = base | 0x80000000
-    while candidate in used:
+    while True:
+        appid = (base | 0x80000000) - 0x100000000
+        if appid not in used:
+            return appid
         base = (base + 1) & 0x7FFFFFFF
-        candidate = base | 0x80000000
-    return candidate - 0x100000000 if candidate >= 0x80000000 else candidate
 
 
 def new_entry(index, exe, name, start_dir, launch_options, icon, flatpak_app_id, used):
     appid = make_appid(exe, name, used)
+    used.add(appid)
     fields = {
         "appid": appid,
         "AppName": name,
@@ -266,11 +268,11 @@ def main():
         if not args.force and steam_running():
             raise SystemExit("Steam 正在运行：先完全退出 Steam（含托盘），否则退出时会被覆盖")
         backup = "%s.bak-%s" % (path, time.strftime("%Y%m%d-%H%M%S"))
-        shutil.copy2(path, backup)
         root = ("shortcuts", [(str(i), e[1]) for i, e in enumerate(kept)])
         if args.dry_run:
             print("[dry-run] 将删除 %r，备份到 %s" % (args.remove, backup))
             return 0
+        shutil.copy2(path, backup)
         save(path, root)
         print("已删除 %r；备份：%s" % (args.remove, backup))
         return 0
