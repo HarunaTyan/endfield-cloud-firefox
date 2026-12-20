@@ -34,14 +34,24 @@ jobs:
       - name: Build AppImage
         run: sh scripts/build-firefox-appimage.sh
 
-      - name: Checksums
-        run: cd dist && sha256sum *.AppImage *.tar.gz > SHA256SUMS.txt
+      - name: Extract release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            version="$(sed -n 's/^VERSION="${ENDFIELD_VERSION:-\(.*\)}"$/\1/p' scripts/build-firefox-appimage.sh | head -n1)"
+          fi
+          awk -v h="## v${version}" '
+            $0 == h { found = 1; next }
+            found && /^## / { exit }
+            found && NF { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+          cat release-notes.md
 
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release-notes.md
           files: |
             dist/*.AppImage
             dist/*.tar.gz
-            dist/SHA256SUMS.txt
-          generate_release_notes: true
